@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="robots" content="noindex, nofollow">
+<title>Logística de artistas · Destino Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080808;--surf:#161616;--surf2:#222222;--line:#2E2E2E;--ink:#F4F4F1;--soft:#9C9C98;--vio:#8B5CF6;--acc:#A78BFA;--vsoft:#1E1433;--ok:#4ADE80;--err:#F87171;--warn:#FBBF24}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{font-family:'DM Sans',-apple-system,sans-serif;font-size:16px;line-height:24px;background:var(--bg);color:var(--ink);min-height:100vh;max-width:720px;margin:0 auto}
+body.lock{overflow:hidden}
+button,input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
+.mono{font-family:'DM Mono',ui-monospace,monospace}
+.eyebrow{font-family:'DM Mono',monospace;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.hidden{display:none!important}
+.grow{flex:1;min-width:0}
+
+/* botones */
+.btn{width:100%;padding:14px 16px;background:var(--vio);border:0;border-radius:8px;color:#080808;font-weight:700;font-size:15px;cursor:pointer}
+.btn:disabled{opacity:.5}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--soft);font-weight:600}
+.btn.danger{background:transparent;border:1px solid var(--err);color:var(--err);font-weight:600}
+.btn.add{margin:16px 0 12px}
+.err{color:var(--err);font-size:13px;line-height:18px;min-height:18px}
+
+/* formularios */
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-family:'DM Mono',monospace;font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.field input,.field select,.field textarea{width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:12px 14px;outline:none;color:var(--ink)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--vio)}
+.field textarea{min-height:240px;resize:vertical;line-height:24px}
+.field input[type=date],.field input[type=time]{min-height:48px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.check{display:flex;gap:10px;align-items:center;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--vio)}
+
+/* login */
+#login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;gap:16px}
+#login h1{font-size:32px;line-height:36px;font-weight:800;text-align:center;text-transform:uppercase}
+#login h1 span{color:var(--vio)}
+.lcard{width:100%;max-width:420px;background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:16px}
+
+/* header */
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 16px) 16px 12px;border-bottom:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.brand{font-weight:800;font-size:15px;line-height:20px;letter-spacing:.02em;text-transform:uppercase}
+.robadge{display:none;margin-top:4px;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn)}
+body.ro .robadge{display:block}
+body.ro .editonly{display:none!important}
+.sync{display:flex;align-items:center;gap:8px;font-family:'DM Mono',monospace;font-size:12px;color:var(--soft);background:var(--surf);border:1px solid var(--line);border-radius:4px;padding:6px 10px;white-space:nowrap;cursor:pointer}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+
+main{padding:16px 16px 80px}
+
+/* lista de artistas */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.stat{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat .l{font-family:'DM Mono',monospace;font-size:11px;line-height:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.stat .v{font-family:'DM Mono',monospace;font-size:22px;line-height:28px;font-weight:500;margin-top:2px}
+.stat.hl .v{color:var(--acc)}
+.search input{width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:13px 14px;outline:none}
+.search input:focus{border-color:var(--vio)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:10px 0 4px;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--surf);border:1px solid var(--line);border-radius:4px;padding:6px 12px;font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.04em;color:var(--soft);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--vsoft);border-color:var(--vio);color:var(--acc)}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:8px}
+.card.edit,.card.open{cursor:pointer}
+.card.edit:active,.card.open:active{border-color:var(--vio)}
+.ttl{font-size:17px;line-height:24px;font-weight:700;overflow-wrap:anywhere}
+.sub{font-size:13px;line-height:18px;color:var(--soft);margin-top:2px}
+.badges{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.bd{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:3px 8px;border:1px dashed var(--line);color:#6b6b68}
+.bd.ok{border:1px solid var(--vio);background:var(--vsoft);color:var(--acc)}
+.pill{display:inline-block;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:2px 8px;background:var(--vsoft);color:var(--acc);border:1px solid var(--vio)}
+.pill.mute{background:var(--surf2);border-color:var(--line);color:var(--soft)}
+.empty{color:var(--soft);text-align:center;padding:32px 16px;font-size:14px;line-height:22px;border:1px dashed var(--line);border-radius:8px;margin-bottom:8px}
+
+/* vista artista */
+.back{background:none;border:0;color:var(--acc);font-family:'DM Mono',monospace;font-size:13px;letter-spacing:.04em;cursor:pointer;padding:4px 0}
+.ahead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:8px 0 12px}
+.ahead h2{font-size:28px;line-height:32px;font-weight:700;overflow-wrap:anywhere}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px;position:sticky;top:var(--hh,72px);background:var(--bg);z-index:4}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:12px 8px;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--acc);border-bottom-color:var(--vio)}
+.tab i{font-style:normal;margin-left:6px;color:var(--ink)}
+.h3{font-size:20px;line-height:26px;font-weight:600;margin:20px 0 4px}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:22px;margin-top:4px}
+.kv span{color:var(--soft)}
+.kv b{font-family:'DM Mono',monospace;font-weight:500;font-size:14px;text-align:right}
+.mrow{display:flex;gap:14px;align-items:center}
+.thumb{flex:none;width:76px;height:96px;border-radius:4px;border:1px solid var(--line);background:var(--surf2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:10px;text-align:center;color:var(--soft);text-transform:uppercase;letter-spacing:.06em;padding:4px}
+.thumb.has{cursor:zoom-in;border-color:var(--vio)}
+.flight{font-family:'DM Mono',monospace;font-size:24px;line-height:30px;font-weight:500;color:var(--acc)}
+.day{font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:16px 0 8px}
+.trow{display:flex;gap:14px}
+.trow .hr{font-family:'DM Mono',monospace;font-size:18px;line-height:24px;font-weight:500;color:var(--acc);flex:none;width:58px}
+.route{font-size:15px;line-height:22px}
+.route .arrow{color:var(--vio);padding:0 6px}
+.rooms{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.small{font-size:13px;line-height:18px;color:var(--soft)}
+
+/* sheet / viewer / toast */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surf);border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;width:100%;max-width:560px;padding:20px 16px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:14px;max-height:94vh;overflow:auto}
+.sheet h3{font-size:24px;line-height:28px;font-weight:700;overflow-wrap:anywhere}
+.roomrow{display:grid;grid-template-columns:72px 1fr 40px;gap:8px;align-items:center}
+.roomrow input{width:100%;background:var(--surf2);border:1px solid var(--line);border-radius:8px;padding:12px;outline:none}
+.roomrow input:focus{border-color:var(--vio)}
+.roomrow button{height:46px;background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--soft);font-size:20px;cursor:pointer}
+.sub-time{margin-left:32px}
+.fotoBox{display:flex;gap:14px;align-items:center}
+.fotoBox .thumb{width:90px;height:116px}
+#viewer{position:fixed;inset:0;z-index:40;background:#000;display:flex;flex-direction:column}
+#viewer .vbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px}
+#viewer .vbar a,#viewer .vbar button{font-family:'DM Mono',monospace;font-size:13px;letter-spacing:.04em;color:var(--acc);background:none;border:1px solid var(--line);border-radius:4px;padding:8px 12px;text-decoration:none;cursor:pointer}
+#viewer .vimg{flex:1;background:center/contain no-repeat}
+#toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 12px);z-index:50;padding:12px 16px;border-radius:8px;background:var(--vsoft);border:1px solid var(--vio);max-width:480px;margin:auto;transform:translateY(-12px);opacity:0;visibility:hidden;pointer-events:none;transition:transform .2s,opacity .2s,visibility .2s}
+#toast.show{transform:none;opacity:1;visibility:visible}
+#toast.bad{background:#2a1212;border-color:var(--err)}
+#toast .t1{font-weight:700;font-size:15px}
+#toast .t2{font-size:12px;color:var(--soft);margin-top:2px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="login" class="hidden">
+  <div class="eyebrow">Destino Arena · uso interno</div>
+  <h1>Logística de <span>artistas</span></h1>
+  <div class="lcard">
+    <div class="field"><label for="op">Quién sos</label><select id="op"><option value="">Elegí tu nombre</option><option>Federico</option><option>Facundo</option></select></div>
+    <div class="field"><label for="pin">PIN</label><input id="pin" type="text" name="pin-logistica" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="PIN" style="-webkit-text-security:disc"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn" id="loginBtn">Entrar</button>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header id="hdr">
+    <div class="top">
+      <div style="min-width:0">
+        <div class="brand">Destino Arena</div>
+        <div class="eyebrow">Logística de artistas</div>
+        <div class="robadge">Solo lectura</div>
+      </div>
+      <div class="sync" id="sync" title="Sincronizar"><span class="dot" id="dot"></span><span id="syncTxt">…</span></div>
+    </div>
+  </header>
+  <main id="main"></main>
+</div>
+
+<div class="ov hidden" id="ov"></div>
+<div id="viewer" class="hidden">
+  <div class="vbar"><span class="eyebrow" id="vCap"></span><span style="display:flex;gap:8px"><a id="vDl" download="pasaporte.jpg">Descargar</a><button id="vClose">Cerrar</button></span></div>
+  <div class="vimg" id="vImg"></div>
+</div>
+<div id="toast"><div class="t1" id="t1"></div><div class="t2" id="t2"></div></div>
+
+<script>
+/* ============ CONFIGURACIÓN ============ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzJ10LwNEaiPjveYorWKIyUvEjQF0IK8W2AV0hesqLKni99DpRrwsArGEx3W18bc93niA/exec';   // termina en /exec
+const STORE = 'da-logistica-v1';
+const POLL_MS = 20000;
+/* ====================================== */
+
+const $ = s => document.querySelector(s);
+const norm = s => (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean = s => String(s||'').replace(/\s+/g,' ').trim();
+const uid = () => 'X'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const DIAS = ['dom','lun','mar','mié','jue','vie','sáb'];
+const p2 = n => String(n).padStart(2,'0');
+const parseD = s => { const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||''); return m?new Date(+m[1],+m[2]-1,+m[3]):null; };
+const fmtD = s => { const d=parseD(s); return d?`${DIAS[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`:''; };
+const timeOf = s => (/T(\d{2}:\d{2})/.exec(s||'')||[])[1]||'';
+const nights = (a,b) => { const x=parseD(a), y=parseD(b); return x&&y?Math.round((y-x)/864e5):0; };
+const parseRooms = s => String(s||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>{ const m=/^(\d+)\s*[x×]\s*(.+)$/i.exec(x); return m?{c:+m[1],t:m[2]}:{c:1,t:x}; });
+
+const EMPTY = {artistas:[],migraciones:[],hospedaje:[],vuelos:[],traslados:[]};
+let S = { key:'', role:'staff', operador:'', data:EMPTY, lastSync:0, online:true, busy:false };
+const ui = { view:'list', artistId:null, tab:'migraciones', q:'', ev:'', comDirty:false };
+let lastHash = '';
+
+function load(){ try{ const d=JSON.parse(localStorage.getItem(STORE)||'{}'); Object.assign(S,d); S.data=Object.assign({},EMPTY,S.data||{}); }catch(e){} }
+function save(){ try{ const {key,role,operador,data,lastSync}=S; localStorage.setItem(STORE,JSON.stringify({key,role,operador,data,lastSync})); }catch(e){} }
+const RO = () => S.role==='viewer';
+const curArtist = () => S.data.artistas.find(a=>a.id===ui.artistId);
+const byA = k => S.data[k].filter(x=>x.artista_id===ui.artistId);
+
+/* ---------- red ---------- */
+async function call(body){
+  const r = await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:S.key},body))});
+  return r.json();
+}
+function apply(res){
+  S.data = Object.assign({},EMPTY,res.data||{}); if(res.role) S.role=res.role; S.lastSync=Date.now(); S.online=true; save();
+}
+const errMsg = e => /fetch|network|load failed/i.test(e.message||'') ? 'Sin conexión. Probá de nuevo cuando tengas señal.' : (e.message||'Error');
+async function sync(){
+  if(S.busy || !S.key) return;
+  S.busy=true; paintSync();
+  try{
+    const r = await call({});
+    if(!r.ok){ S.busy=false; if(/PIN|intentos/i.test(r.error||'')) return logout(r.error,true); throw new Error(r.error); }
+    apply(r);
+  }catch(e){ S.online=false; }
+  S.busy=false; render();
+}
+async function send(op){
+  op.uid=uid(); op.operador=S.operador; S.busy=true; paintSync();
+  try{
+    const r = await call({ops:[op]});
+    if(!r.ok){ if(/PIN|intentos/i.test(r.error||'')) logout(r.error,true); throw new Error(r.error); }
+    const res=(r.results||[])[0];
+    if(res && !res.ok) throw new Error(res.error||'No se pudo guardar');
+    apply(r); S.busy=false; render(true);
+  }catch(e){ S.busy=false; paintSync(); throw new Error(errMsg(e)); }
+}
+
+/* ---------- fotos ---------- */
+const fotoCache = {};
+async function getFoto(mid,key){
+  if(fotoCache[key]) return fotoCache[key];
+  const r = await call({action:'foto',id:mid});
+  if(!r.ok) throw new Error(r.error);
+  return fotoCache[key]=r.data;
+}
+function processImg(file){
+  return new Promise((ok,ko)=>{
+    const url=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ const M=1800; let w=im.naturalWidth,h=im.naturalHeight; const k=Math.min(1,M/Math.max(w,h)); w=Math.round(w*k); h=Math.round(h*k);
+      const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(im,0,0,w,h); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg',0.85)); };
+    im.onerror=()=>{ URL.revokeObjectURL(url); ko(new Error('No se pudo leer la imagen. Probá sacar la foto de nuevo.')); };
+    im.src=url;
+  });
+}
+function hydrateThumbs(){
+  document.querySelectorAll('.thumb[data-fk]').forEach(el=>{
+    getFoto(el.dataset.mid,el.dataset.fk).then(src=>{ el.style.backgroundImage=`url("${src}")`; el.classList.add('has'); el.textContent=''; el.dataset.src=src; })
+      .catch(()=>{ el.textContent='Error al cargar'; });
+  });
+}
+function openViewer(src,cap){
+  $('#vImg').style.backgroundImage=`url("${src}")`; $('#vCap').textContent=cap||''; $('#vDl').href=src; $('#vDl').download=(norm(cap).replace(/[^a-z0-9]+/g,'-')||'pasaporte')+'.jpg';
+  $('#viewer').classList.remove('hidden'); document.body.classList.add('lock');
+}
+$('#vClose').onclick=()=>{ $('#viewer').classList.add('hidden'); if($('#ov').classList.contains('hidden')) document.body.classList.remove('lock'); };
+
+/* ---------- render ---------- */
+function paintSync(){
+  const dot=$('#dot'), t=$('#syncTxt'); dot.className='dot';
+  if(!S.online){ dot.classList.add('err'); t.textContent='Sin señal'; }
+  else if(S.busy){ dot.classList.add('warn'); t.textContent='Sincronizando…'; }
+  else t.textContent = S.lastSync ? 'Al día · '+new Date(S.lastSync).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}) : '…';
+}
+function render(force){
+  paintSync();
+  document.body.classList.toggle('ro',RO());
+  const h=JSON.stringify(S.data)+ui.view+ui.artistId+ui.tab+ui.q+ui.ev+S.role;
+  if(!force && h===lastHash) return;
+  if(ui.view==='artist' && ui.tab==='otros' && ui.comDirty && !force) return;   // no pisar comentarios sin guardar
+  lastHash=h;
+  const m=$('#main');
+  m.innerHTML = ui.view==='artist' ? renderArtist() : renderList();
+  document.documentElement.style.setProperty('--hh',$('#hdr').offsetHeight+'px');
+  hydrateThumbs();
+}
+const empty = t => `<div class="empty">${t}</div>`;
+const addBtn = (k,t) => `<button class="btn add editonly" data-add="${k}">${t}</button>`;
+
+function renderList(){
+  const D=S.data, A=D.artistas;
+  const has=(k,a)=>D[k].some(x=>x.artista_id===a.id);
+  const sinPas=A.filter(a=>!D.migraciones.some(x=>x.artista_id===a.id&&x.foto)).length;
+  const evs=[...new Set(A.map(a=>a.evento).filter(Boolean))].sort();
+  const qs=norm(ui.q).split(/\s+/).filter(Boolean);
+  const rows=A.filter(a=>(!ui.ev||a.evento===ui.ev)&&qs.every(w=>norm(a.artista).includes(w))).sort((a,b)=>norm(a.artista).localeCompare(norm(b.artista)));
+  return `<div class="stats">
+      <div class="stat"><div class="l">Artistas</div><div class="v">${A.length}</div></div>
+      <div class="stat ${sinPas?'hl':''}"><div class="l">Sin pasap.</div><div class="v">${sinPas}</div></div>
+      <div class="stat ${A.filter(a=>!has('hospedaje',a)).length?'hl':''}"><div class="l">Sin hotel</div><div class="v">${A.filter(a=>!has('hospedaje',a)).length}</div></div>
+      <div class="stat ${A.filter(a=>!has('vuelos',a)).length?'hl':''}"><div class="l">Sin vuelo</div><div class="v">${A.filter(a=>!has('vuelos',a)).length}</div></div>
+    </div>
+    <div class="search"><input id="q" type="search" placeholder="Buscar artista…" value="${esc(ui.q)}" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+    ${evs.length?`<div class="chips"><button class="chip ${ui.ev?'':'on'}" data-ev="">Todos</button>${evs.map(e=>`<button class="chip ${ui.ev===e?'on':''}" data-ev="${esc(e)}">${esc(e)}</button>`).join('')}</div>`:''}
+    ${addBtn('artista','+ Nuevo artista')}
+    ${rows.length?rows.map(a=>{
+      const np=D.migraciones.filter(x=>x.artista_id===a.id&&x.foto).length, nh=D[ 'hospedaje'].filter(x=>x.artista_id===a.id).length, nv=D.vuelos.filter(x=>x.artista_id===a.id).length, nt=D.traslados.filter(x=>x.artista_id===a.id).length;
+      const b=(l,n)=>`<span class="bd ${n?'ok':''}">${l}${n?' '+n:''}</span>`;
+      return `<div class="card open" data-open="${esc(a.id)}"><div class="ttl">${esc(a.artista)}</div>${a.evento?`<div class="sub">${esc(a.evento)}</div>`:''}
+        <div class="badges">${b('Pasaporte',np)}${b('Hotel',nh)}${b('Vuelo',nv)}${b('Traslados',nt)}</div></div>`;
+    }).join(''):empty(A.length?'No hay artistas con ese filtro.':'Todavía no hay artistas cargados.')}
+    <p style="margin-top:24px"><button class="btn ghost" id="logout">Cerrar sesión (${esc(S.operador)})</button></p>`;
+}
+
+function renderArtist(){
+  const a=curArtist(); if(!a){ ui.view='list'; return renderList(); }
+  const n={migraciones:byA('migraciones').length,hospedaje:byA('hospedaje').length,vt:byA('vuelos').length+byA('traslados').length};
+  const T=(k,l,c)=>`<button class="tab ${ui.tab===k?'on':''}" data-tab="${k}">${l}${c!=null?`<i>${c}</i>`:''}</button>`;
+  let body='';
+  if(ui.tab==='migraciones') body=tabMig(a);
+  else if(ui.tab==='hospedaje') body=tabHosp();
+  else if(ui.tab==='vt') body=tabVT();
+  else body=tabOtros(a);
+  return `<button class="back" data-back>← Artistas</button>
+    <div class="ahead"><div class="grow"><div class="eyebrow">${esc(a.evento||'Artista')}</div><h2>${esc(a.artista)}</h2></div><button class="btn ghost editonly" style="width:auto;padding:8px 14px" data-editartist>Editar</button></div>
+    <div class="tabs">${T('migraciones','Migraciones',n.migraciones)}${T('hospedaje','Hospedaje',n.hospedaje)}${T('vt','Vuelos y traslados',n.vt)}${T('otros','Otros')}</div>
+    <div>${body}</div>`;
+}
+
+function tabMig(a){
+  const L=byA('migraciones').sort((x,y)=>String(x.ingreso||'9').localeCompare(String(y.ingreso||'9')));
+  return addBtn('mig','+ Agregar persona / pasaporte') + (L.length?L.map(m=>`<div class="card edit" data-edit="mig:${esc(m.id)}"><div class="mrow">
+      <div class="thumb" data-mid="${esc(m.id)}" ${m.foto?`data-fk="${esc(m.id+'|'+m.actualizado)}"`:''}>${m.foto?'Cargando':'Sin foto'}</div>
+      <div class="grow"><div class="ttl">${esc(m.persona||a.artista)}</div>
+        <div class="kv"><span>Ingreso al país</span><b>${m.ingreso?fmtD(m.ingreso):'—'}</b></div>
+        <div class="kv"><span>Egreso del país</span><b>${m.egreso?fmtD(m.egreso):'—'}</b></div></div></div></div>`).join(''):empty('Todavía no hay datos de migraciones.<br>Sumá al artista y a su equipo con foto de pasaporte y fechas.'));
+}
+function tabHosp(){
+  const L=byA('hospedaje').sort((x,y)=>String(x.checkin).localeCompare(String(y.checkin)));
+  return addBtn('hosp','+ Agregar hospedaje') + (L.length?L.map(h=>{
+    const nn=nights(h.checkin,h.checkout);
+    return `<div class="card edit" data-edit="hosp:${esc(h.id)}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div class="ttl">${esc(h.hotel)}</div>${nn?`<span class="pill mute">${nn} ${nn===1?'noche':'noches'}</span>`:''}</div>
+      <div class="kv"><span>Check in</span><b>${fmtD(h.checkin)||'—'}</b></div>
+      <div class="kv"><span>Check out</span><b>${fmtD(h.checkout)||'—'}</b></div>
+      <div class="rooms">${parseRooms(h.habitaciones).map(r=>`<span class="pill mute">${r.c} × ${esc(r.t)}</span>`).join('')}
+        ${h.early_checkin?`<span class="pill">Early check in${h.early_hora?' '+esc(h.early_hora):''}</span>`:''}${h.late_checkout?`<span class="pill">Late check out${h.late_hora?' '+esc(h.late_hora):''}</span>`:''}</div></div>`;
+  }).join(''):empty('Todavía no hay hospedaje cargado.'));
+}
+function tabVT(){
+  const V=byA('vuelos').sort((x,y)=>String(x.llegada).localeCompare(String(y.llegada)));
+  const T=byA('traslados').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora));
+  const days=[...new Set(T.map(t=>t.fecha))];
+  return `<div class="h3">Vuelos</div>${addBtn('vuelo','+ Agregar vuelo')}`+
+    (V.length?V.map(v=>`<div class="card edit" data-edit="vuelo:${esc(v.id)}"><div class="flight">${esc(v.vuelo)}</div><div class="sub">${esc(v.aerolinea)}</div>
+      <div class="kv"><span>Llegada</span><b>${fmtD(v.llegada)}${timeOf(v.llegada)?' · '+timeOf(v.llegada):''}</b></div></div>`).join(''):empty('Sin vuelos cargados.'))+
+    `<div class="h3" style="margin-top:28px">Traslados</div>${addBtn('tras','+ Agregar traslado')}`+
+    (T.length?days.map(d=>`<div class="day">${fmtD(d)||'Sin fecha'}</div>`+T.filter(t=>t.fecha===d).map(t=>`<div class="card edit" data-edit="tras:${esc(t.id)}"><div class="trow"><div class="hr">${esc(t.hora)||'—'}</div>
+      <div class="grow"><div class="route">${esc(t.origen)}<span class="arrow">→</span>${esc(t.destino)}</div>${t.detalle?`<div class="sub">${esc(t.detalle)}</div>`:''}</div></div></div>`).join('')).join(''):empty('Sin traslados cargados.'));
+}
+function tabOtros(a){
+  return `<div class="field" style="margin-top:16px"><label for="com">Comentarios (rider, alergias, pedidos especiales…)</label>
+    <textarea id="com" ${RO()?'readonly':''} placeholder="Todo lo que quieras anotar sobre el artista">${esc(a.comentarios||'')}</textarea></div>
+    <div class="editonly"><button class="btn" id="comSave" style="margin-top:12px" disabled>Guardar comentarios</button>
+    <button class="btn danger" id="delArtist" style="margin-top:32px">Eliminar artista y todos sus datos</button></div>`;
+}
+
+/* ---------- formularios (sheet) ---------- */
+function closeSheet(){ $('#ov').classList.add('hidden'); $('#ov').innerHTML=''; if($('#viewer').classList.contains('hidden')) document.body.classList.remove('lock'); }
+function openSheet({eyebrow,title,body,onSave,onDelete,init,saveLabel}){
+  if(RO()) return;
+  const ov=$('#ov');
+  ov.innerHTML=`<div class="sheet"><div class="eyebrow">${eyebrow}</div><h3>${title}</h3>${body}<div class="err" id="fErr"></div>
+    <div class="row2"><button class="btn ghost" id="fCancel">Cancelar</button><button class="btn" id="fOk">${saveLabel||'Guardar'}</button></div>
+    ${onDelete?'<button class="btn danger" id="fDel">Eliminar</button>':''}</div>`;
+  ov.classList.remove('hidden'); document.body.classList.add('lock');
+  const err=t=>$('#fErr').textContent=t||'';
+  $('#fCancel').onclick=closeSheet;
+  $('#fOk').onclick=async()=>{
+    const b=$('#fOk'); err(''); b.disabled=true; b.textContent='Guardando…';
+    try{ await onSave(); closeSheet(); toast('Guardado','Se actualizó la planilla'); }
+    catch(e){ err(e.message); b.disabled=false; b.textContent=saveLabel||'Guardar'; }
+  };
+  if(onDelete){ const d=$('#fDel'); let armed=false;
+    d.onclick=async()=>{ if(!armed){ armed=true; d.textContent='¿Seguro? Tocá de nuevo para eliminar'; setTimeout(()=>{ if($('#fDel')){armed=false;d.textContent='Eliminar';} },4000); return; }
+      d.disabled=true; d.textContent='Eliminando…';
+      try{ await onDelete(); closeSheet(); toast('Eliminado',''); }catch(e){ err(e.message); d.disabled=false; d.textContent='Eliminar'; armed=false; } };
+  }
+  if(init) init();
+  setTimeout(()=>{ const f=ov.querySelector('input:not([type=file]):not([type=checkbox]):not([type=date]):not([type=time])'); if(f&&!f.value) f.focus(); },60);
+}
+const val = id => $('#'+id).value;
+const fld = (id,label,v,extra='') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${esc(v||'')}" autocomplete="off" ${extra}></div>`;
+
+function formArtista(a){
+  const evs=[...new Set(S.data.artistas.map(x=>x.evento).filter(Boolean))];
+  openSheet({eyebrow:a?'Editar artista':'Nuevo artista',title:a?esc(a.artista):'Artista',
+    body:fld('fNom','Nombre del artista',a?.artista)+`<div class="field"><label for="fEv">Evento (opcional)</label><input id="fEv" list="dlEv" value="${esc(a?.evento||'')}" placeholder="Ej: Yubik · 10.10.2026" autocomplete="off"><datalist id="dlEv">${evs.map(e=>`<option value="${esc(e)}">`).join('')}</datalist></div>`,
+    onSave:async()=>{
+      const nombre=clean(val('fNom')); if(nombre.length<2) throw new Error('Poné el nombre del artista.');
+      const dup=S.data.artistas.find(x=>norm(x.artista)===norm(nombre)&&x.id!==a?.id); if(dup) throw new Error('Ya existe un artista con ese nombre.');
+      const id=a?a.id:uid(); await send({op:'save',sheet:'Artistas',row:{id,artista:nombre,evento:clean(val('fEv'))}});
+      if(!a){ ui.view='artist'; ui.artistId=id; ui.tab='migraciones'; render(true); window.scrollTo(0,0); }
+    }});
+}
+
+function formMig(m){
+  const a=curArtist(); let nueva=null, quitar=false;
+  const paint=()=>{
+    const box=$('#fotoThumb'), has=nueva || (m?.foto && !quitar);
+    box.className='thumb'; box.style.backgroundImage=''; box.textContent=has?'':'Sin foto';
+    $('#fQuit').classList.toggle('hidden',!has);
+    if(nueva){ box.style.backgroundImage=`url("${nueva}")`; box.classList.add('has'); }
+    else if(m?.foto && !quitar){ box.textContent='Cargando'; getFoto(m.id,m.id+'|'+m.actualizado).then(s=>{ if(!nueva&&!quitar){ box.style.backgroundImage=`url("${s}")`; box.classList.add('has'); box.textContent=''; } }).catch(()=>box.textContent='Error'); }
+  };
+  openSheet({eyebrow:m?'Editar migración':'Nueva migración',title:esc(a.artista),
+    body:fld('fPer','Persona (como figura en el pasaporte)',m?m.persona:(byA('migraciones').length?'':a.artista))+
+      `<div class="field"><label>Foto de pasaporte</label><div class="fotoBox"><div class="thumb" id="fotoThumb"></div>
+        <div class="grow" style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost" id="fPick" type="button">Sacar o elegir foto</button><button class="btn ghost hidden" id="fQuit" type="button">Quitar foto</button></div></div>
+        <input type="file" id="fFile" accept="image/*" class="hidden"></div>
+       <div class="row2"><div class="field"><label for="fIng">Ingreso al país</label><input type="date" id="fIng" value="${esc(m?.ingreso||'')}"></div>
+       <div class="field"><label for="fEgr">Egreso del país</label><input type="date" id="fEgr" value="${esc(m?.egreso||'')}"></div></div>`,
+    init:()=>{ paint();
+      $('#fPick').onclick=()=>$('#fFile').click();
+      $('#fQuit').onclick=()=>{ nueva=null; quitar=true; paint(); };
+      $('#fFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; $('#fErr').textContent='Procesando foto…';
+        try{ nueva=await processImg(f); quitar=false; $('#fErr').textContent=''; paint(); }catch(er){ $('#fErr').textContent=er.message; } e.target.value=''; };
+      const t=$('#fotoThumb'); t.onclick=()=>{ const s=nueva||t.dataset.src||(t.style.backgroundImage.match(/url\("(.+)"\)/)||[])[1]; if(s) openViewer(s,(m?.persona||a.artista)); };
+    },
+    onSave:async()=>{
+      const per=clean(val('fPer')); if(!per) throw new Error('Poné el nombre de la persona.');
+      const ing=val('fIng'), egr=val('fEgr'); if(ing&&egr&&egr<ing) throw new Error('El egreso no puede ser anterior al ingreso.');
+      const op={op:'save',sheet:'Migraciones',row:{id:m?m.id:uid(),artista_id:a.id,persona:per,ingreso:ing,egreso:egr}};
+      if(nueva) op.foto=nueva; if(quitar&&!nueva) op.quitarFoto=true;
+      await send(op);
+    },
+    onDelete:m?async()=>send({op:'del',sheet:'Migraciones',id:m.id}):null});
+}
+
+function roomRow(c,t){ return `<div class="roomrow"><input type="number" inputmode="numeric" min="1" value="${c}" aria-label="Cantidad"><input list="dlHab" value="${esc(t)}" placeholder="Tipo (Doble, Single…)" autocomplete="off"><button type="button" aria-label="Quitar">×</button></div>`; }
+function formHosp(h){
+  const a=curArtist(); const rooms=h?parseRooms(h.habitaciones):[{c:1,t:''}];
+  openSheet({eyebrow:h?'Editar hospedaje':'Nuevo hospedaje',title:esc(a.artista),
+    body:fld('fHot','Hotel',h?.hotel)+
+      `<div class="field"><label>Habitaciones</label><div id="rooms" style="display:flex;flex-direction:column;gap:8px">${rooms.map(r=>roomRow(r.c,r.t)).join('')}</div>
+       <datalist id="dlHab"><option value="Single"><option value="Doble"><option value="Twin"><option value="Triple"><option value="Suite"><option value="Junior Suite"></datalist>
+       <button class="btn ghost" id="addRoom" type="button" style="margin-top:4px">+ Agregar tipo de habitación</button></div>
+       <div class="row2"><div class="field"><label for="fCi">Check in</label><input type="date" id="fCi" value="${esc(h?.checkin||'')}"></div>
+       <div class="field"><label for="fCo">Check out</label><input type="date" id="fCo" value="${esc(h?.checkout||'')}"></div></div>
+       <label class="check"><input type="checkbox" id="fEarly" ${h?.early_checkin?'checked':''}> Early check in</label>
+       <div class="field sub-time ${h?.early_checkin?'':'hidden'}" id="eBox"><label for="fEh">Hora (opcional)</label><input type="time" id="fEh" value="${esc(h?.early_hora||'')}"></div>
+       <label class="check"><input type="checkbox" id="fLate" ${h?.late_checkout?'checked':''}> Late check out</label>
+       <div class="field sub-time ${h?.late_checkout?'':'hidden'}" id="lBox"><label for="fLh">Hora (opcional)</label><input type="time" id="fLh" value="${esc(h?.late_hora||'')}"></div>`,
+    init:()=>{
+      const R=$('#rooms'); R.onclick=e=>{ if(e.target.tagName==='BUTTON'&&R.children.length>1) e.target.parentElement.remove(); };
+      $('#addRoom').onclick=()=>{ R.insertAdjacentHTML('beforeend',roomRow(1,'')); R.lastElementChild.children[1].focus(); };
+      $('#fEarly').onchange=e=>$('#eBox').classList.toggle('hidden',!e.target.checked);
+      $('#fLate').onchange=e=>$('#lBox').classList.toggle('hidden',!e.target.checked);
+    },
+    onSave:async()=>{
+      const hotel=clean(val('fHot')); if(!hotel) throw new Error('Indicá el hotel.');
+      const rs=[...$('#rooms').children].map(r=>({c:parseInt(r.children[0].value,10),t:clean(r.children[1].value)})).filter(r=>r.t||r.c);
+      if(!rs.length||rs.some(r=>!r.t||!(r.c>=1))) throw new Error('Completá cantidad y tipo de cada habitación.');
+      const ci=val('fCi'), co=val('fCo'); if(!ci||!co) throw new Error('Completá check in y check out.'); if(co<ci) throw new Error('El check out no puede ser anterior al check in.');
+      const early=$('#fEarly').checked, late=$('#fLate').checked;
+      await send({op:'save',sheet:'Hospedaje',row:{id:h?h.id:uid(),artista_id:a.id,hotel,habitaciones:rs.map(r=>r.c+' x '+r.t).join('; '),checkin:ci,checkout:co,
+        early_checkin:early?'SI':'',early_hora:early?val('fEh'):'',late_checkout:late?'SI':'',late_hora:late?val('fLh'):''}});
+    },
+    onDelete:h?async()=>send({op:'del',sheet:'Hospedaje',id:h.id}):null});
+}
+
+const AEROS=['Aerolíneas Argentinas','LATAM','Flybondi','JetSMART','Iberia','Air Europa','Air France','KLM','Lufthansa','British Airways','American Airlines','Delta','United','Avianca','Copa','Gol','Emirates','Qatar Airways','Turkish Airlines'];
+function formVuelo(v){
+  const a=curArtist();
+  openSheet({eyebrow:v?'Editar vuelo':'Nuevo vuelo',title:esc(a.artista),
+    body:fld('fVu','Número de vuelo',v?.vuelo,'style="text-transform:uppercase" autocapitalize="characters"')+
+      `<div class="field"><label for="fAe">Aerolínea</label><input id="fAe" list="dlAe" value="${esc(v?.aerolinea||'')}" autocomplete="off"><datalist id="dlAe">${AEROS.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+       <div class="row2"><div class="field"><label for="fLd">Fecha de llegada</label><input type="date" id="fLd" value="${esc((v?.llegada||'').slice(0,10))}"></div>
+       <div class="field"><label for="fLt">Hora de llegada</label><input type="time" id="fLt" value="${esc(timeOf(v?.llegada))}"></div></div>`,
+    onSave:async()=>{
+      const vu=clean(val('fVu')).toUpperCase(), ae=clean(val('fAe')), d=val('fLd'), t=val('fLt');
+      if(!vu) throw new Error('Indicá el número de vuelo.'); if(!ae) throw new Error('Indicá la aerolínea.'); if(!d||!t) throw new Error('Completá fecha y hora de llegada.');
+      await send({op:'save',sheet:'Vuelos',row:{id:v?v.id:uid(),artista_id:a.id,vuelo:vu,aerolinea:ae,llegada:d+'T'+t}});
+    },
+    onDelete:v?async()=>send({op:'del',sheet:'Vuelos',id:v.id}):null});
+}
+
+function formTras(t){
+  const a=curArtist(); const prev=byA('traslados').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora)).pop();
+  const d0=t?t.fecha:(prev?.fecha||''), o0=t?t.origen:(prev?.destino||'');
+  openSheet({eyebrow:t?'Editar traslado':'Nuevo traslado',title:esc(a.artista),
+    body:`<div class="row2"><div class="field"><label for="fTf">Fecha</label><input type="date" id="fTf" value="${esc(d0)}"></div>
+      <div class="field"><label for="fTh">Hora</label><input type="time" id="fTh" value="${esc(t?.hora||'')}"></div></div>`+
+      fld('fTo','Lugar de inicio del recorrido',o0)+fld('fTd','Destino',t?.destino)+fld('fTx','Detalle (opcional: vehículo, chofer…)',t?.detalle),
+    onSave:async()=>{
+      const f=val('fTf'), h=val('fTh'), o=clean(val('fTo')), d=clean(val('fTd'));
+      if(!f||!h) throw new Error('Completá fecha y hora.'); if(!o||!d) throw new Error('Completá origen y destino.');
+      await send({op:'save',sheet:'Traslados',row:{id:t?t.id:uid(),artista_id:a.id,fecha:f,hora:h,origen:o,destino:d,detalle:clean(val('fTx'))}});
+    },
+    onDelete:t?async()=>send({op:'del',sheet:'Traslados',id:t.id}):null});
+}
+
+/* ---------- toast ---------- */
+let tt;
+function toast(a,b,bad){ const t=$('#toast'); t.className='show'+(bad?' bad':''); $('#t1').textContent=a; $('#t2').textContent=b||''; clearTimeout(tt); tt=setTimeout(()=>t.className='',2400); }
+
+/* ---------- eventos ---------- */
+function goList(){
+  if(ui.comDirty && !confirm('Tenés comentarios sin guardar. ¿Salir igual?')) return;
+  ui.comDirty=false; ui.view='list'; ui.artistId=null; render(true); window.scrollTo(0,0);
+}
+$('#main').addEventListener('click',e=>{
+  const g=s=>e.target.closest(s);
+  let el;
+  if((el=g('.thumb.has'))&&el.dataset.src){ e.stopPropagation(); const m=S.data.migraciones.find(x=>x.id===el.dataset.mid); openViewer(el.dataset.src,(m?.persona||curArtist()?.artista||'')); return; }
+  if((el=g('[data-open]'))){ ui.view='artist'; ui.artistId=el.dataset.open; ui.tab='migraciones'; render(true); window.scrollTo(0,0); return; }
+  if(g('[data-back]')) return goList();
+  if((el=g('[data-ev]'))){ ui.ev=el.dataset.ev; render(true); return; }
+  if((el=g('[data-tab]'))){ if(ui.comDirty && !confirm('Tenés comentarios sin guardar. ¿Cambiar de sección igual?')) return; ui.comDirty=false; ui.tab=el.dataset.tab; render(true); return; }
+  if((el=g('[data-add]'))){ ({artista:()=>formArtista(),mig:()=>formMig(),hosp:()=>formHosp(),vuelo:()=>formVuelo(),tras:()=>formTras()})[el.dataset.add](); return; }
+  if(g('[data-editartist]')) return formArtista(curArtist());
+  if((el=g('[data-edit]'))){ if(RO()) return; const [k,id]=el.dataset.edit.split(':');
+    const src={mig:'migraciones',hosp:'hospedaje',vuelo:'vuelos',tras:'traslados'}[k]; const rec=S.data[src].find(x=>x.id===id); if(!rec) return;
+    ({mig:formMig,hosp:formHosp,vuelo:formVuelo,tras:formTras})[k](rec); return; }
+  if(g('#logout')) return logout();
+  if(g('#comSave')){ const a=curArtist(), b=$('#comSave'); b.disabled=true; b.textContent='Guardando…';
+    send({op:'save',sheet:'Artistas',row:{id:a.id,comentarios:$('#com').value}}).then(()=>{ ui.comDirty=false; toast('Comentarios guardados',''); render(true); })
+      .catch(er=>{ toast('No se pudo guardar',er.message,true); b.disabled=false; b.textContent='Guardar comentarios'; }); return; }
+  if((el=g('#delArtist'))){ if(el.dataset.armed!=='1'){ el.dataset.armed='1'; el.textContent='¿Seguro? Se borran hotel, vuelos, traslados y fotos. Tocá de nuevo'; setTimeout(()=>{ if(el.isConnected){el.dataset.armed='0';el.textContent='Eliminar artista y todos sus datos';} },5000); return; }
+    const a=curArtist(); el.disabled=true; el.textContent='Eliminando…';
+    send({op:'del',sheet:'Artistas',id:a.id}).then(()=>{ ui.comDirty=false; ui.view='list'; ui.artistId=null; render(true); toast('Artista eliminado',''); }).catch(er=>{ toast('No se pudo eliminar',er.message,true); el.disabled=false; el.textContent='Eliminar artista y todos sus datos'; }); }
+});
+$('#main').addEventListener('input',e=>{
+  if(e.target.id==='q'){ ui.q=e.target.value; const pos=e.target.selectionStart; render(true); const q=$('#q'); q.focus(); q.setSelectionRange(pos,pos); }
+  if(e.target.id==='com'){ ui.comDirty=e.target.value!==(curArtist()?.comentarios||''); const b=$('#comSave'); if(b) b.disabled=!ui.comDirty; }
+});
+$('#sync').onclick=()=>sync();
+window.addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) sync(); });
+
+function logout(msg,silent){
+  S.key=''; S.data=EMPTY; ui.view='list'; ui.artistId=null; ui.comDirty=false; lastHash=''; save(); clearInterval(timer); closeSheet(); showLogin(msg||'');
+}
+function showLogin(msg){ $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#op').value=['Federico','Facundo'].includes(S.operador)?S.operador:''; $('#loginErr').textContent=msg||''; $('#pin').value=''; }
+$('#loginBtn').onclick=async()=>{
+  const op=$('#op').value.trim(), pin=$('#pin').value.replace(/\s+/g,'');
+  if(!op) return $('#loginErr').textContent='Elegí tu nombre (queda registrado en cada cambio).';
+  if(!pin) return $('#loginErr').textContent='Ingresá el PIN.';
+  if(API_URL.startsWith('PEGAR')) return $('#loginErr').textContent='Falta configurar API_URL en el archivo.';
+  $('#loginBtn').textContent='Verificando…'; $('#loginBtn').disabled=true;
+  try{ S.key=pin; const r=await call({}); if(!r.ok) throw new Error(r.error||'Error');
+    S.operador=op; apply(r); start();
+  }catch(e){ S.key=''; $('#loginErr').textContent=/fetch|network|load failed/i.test(e.message)?'Sin conexión. Necesitás señal para entrar.':e.message; }
+  $('#loginBtn').textContent='Entrar'; $('#loginBtn').disabled=false;
+};
+$('#pin').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#loginBtn').click(); });
+
+let timer;
+function start(){
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); lastHash=''; render(true); sync();
+  clearInterval(timer); timer=setInterval(()=>{ if(!document.hidden && $('#ov').classList.contains('hidden')) sync(); },POLL_MS);
+}
+load();
+if(S.key) start(); else showLogin();
+</script>
+</body>
+</html>
