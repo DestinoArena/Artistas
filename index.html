@@ -353,7 +353,7 @@ function tabHosp(){
   return addBtn('hosp','+ Agregar hospedaje') + (L.length?L.map(h=>{
     const nn=nights(h.checkin,h.checkout);
     return `<div class="card edit" data-edit="hosp:${esc(h.id)}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div class="ttl">${esc(h.hotel)}</div>${nn?`<span class="pill mute">${nn} ${nn===1?'noche':'noches'}</span>`:''}</div>
-      ${h.reserva?`<div class="kv"><span>N° de reserva</span><b>${esc(h.reserva)}</b></div>`:''}${money(h.importe,h.importe_moneda)?`<div class="kv"><span>Importe de la reserva</span><b>${esc(money(h.importe,h.importe_moneda))}</b></div>`:''}
+      ${h.reserva?`<div class="kv" style="flex-direction:column;gap:2px"><span>N° de reserva</span><b style="text-align:left;overflow-wrap:anywhere">${esc(h.reserva)}</b></div>`:''}${money(h.importe,h.importe_moneda)?`<div class="kv"><span>Importe de la reserva</span><b>${esc(money(h.importe,h.importe_moneda))}</b></div>`:''}
       <div class="kv"><span>Check in</span><b>${fmtD(h.checkin)||'—'}</b></div>
       <div class="kv"><span>Check out</span><b>${fmtD(h.checkout)||'—'}</b></div>
       <div class="rooms">${parseRooms(h.habitaciones).map(r=>`<span class="pill mute">${r.c} × ${esc(r.t)}</span>`).join('')}
@@ -679,7 +679,8 @@ function pdfBuild(doc,list,evento,when){
     if(h.late_checkout) chip(x+half,sub,'Late check out'+(h.late_hora?' '+h.late_hora:''),'ok');
     cy=sub+((h.early_checkin||h.late_checkout)?6.6:0)+1;
     const im=money(h.importe,h.importe_moneda);
-    if(h.reserva||im){ const b1=h.reserva?kv(x,cy,'N° de reserva',h.reserva):0, b2=im?kv(x+(h.reserva?half:0),cy,'Importe de la reserva',im,{col:C.acc}):0; cy+=Math.max(b1,b2)+1.5; }
+    if(h.reserva){ mono(6.3,'normal',C.soft); TM('N° DE RESERVA',x,cy,0.3); cy+=3.7; mono(9.5,'bold',C.ink); wrap(h.reserva,w).forEach(l=>{ T(l,x,cy); cy+=lh(9.5); }); cy+=1.5; }
+    if(im){ cy+=kv(x,cy,'Importe de la reserva',im,{col:C.acc})+1.5; }
     const rs=parseRooms(h.habitaciones);
     if(rs.length){ mono(6.3,'normal',C.soft); TM('HABITACIONES',x,cy,0.3); cy+=3.7; cy+=chipRow(x,cy,w,rs.map(r=>[`${r.c} × ${r.t}`,'plain']))+1.5; }
     const cr=money(h.credito,h.credito_moneda);
