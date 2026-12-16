@@ -353,6 +353,7 @@ function tabHosp(){
   return addBtn('hosp','+ Agregar hospedaje') + (L.length?L.map(h=>{
     const nn=nights(h.checkin,h.checkout);
     return `<div class="card edit" data-edit="hosp:${esc(h.id)}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div class="ttl">${esc(h.hotel)}</div>${nn?`<span class="pill mute">${nn} ${nn===1?'noche':'noches'}</span>`:''}</div>
+      ${h.reserva?`<div class="kv"><span>N° de reserva</span><b>${esc(h.reserva)}</b></div>`:''}${money(h.importe,h.importe_moneda)?`<div class="kv"><span>Importe de la reserva</span><b>${esc(money(h.importe,h.importe_moneda))}</b></div>`:''}
       <div class="kv"><span>Check in</span><b>${fmtD(h.checkin)||'—'}</b></div>
       <div class="kv"><span>Check out</span><b>${fmtD(h.checkout)||'—'}</b></div>
       <div class="rooms">${parseRooms(h.habitaciones).map(r=>`<span class="pill mute">${r.c} × ${esc(r.t)}</span>`).join('')}
@@ -454,7 +455,9 @@ function roomRow(c,t){ return `<div class="roomrow"><input type="number" inputmo
 function formHosp(h){
   const a=curArtist(); const rooms=h?parseRooms(h.habitaciones):[{c:1,t:''}]; const hid=h?h.id:uid();
   openSheet({eyebrow:h?'Editar hospedaje':'Nuevo hospedaje',title:esc(a.artista),
-    body:fld('fHot','Hotel',h?.hotel)+
+    body:fld('fHot','Hotel',h?.hotel)+fld('fRes','N° de reserva (opcional)',h?.reserva,'autocapitalize="characters"')+
+      `<div class="field"><label>Importe de la reserva (opcional)</label><div class="row2"><input type="number" id="fImp" inputmode="decimal" min="0" step="any" placeholder="Monto" value="${esc(h?.importe||'')}">
+       <select id="fMi"><option value="">Moneda</option><option value="ARS" ${h?.importe_moneda==='ARS'?'selected':''}>Pesos ($)</option><option value="USD" ${h?.importe_moneda==='USD'?'selected':''}>Dólares (US$)</option></select></div></div>`+
       `<div class="field"><label>Habitaciones</label><div id="rooms" style="display:flex;flex-direction:column;gap:8px">${rooms.map(r=>roomRow(r.c,r.t)).join('')}</div>
        <datalist id="dlHab"><option value="Single"><option value="Doble"><option value="Twin"><option value="Triple"><option value="Suite"><option value="Junior Suite"></datalist>
        <button class="btn ghost" id="addRoom" type="button" style="margin-top:4px">+ Agregar tipo de habitación</button></div>
@@ -481,9 +484,13 @@ function formHosp(h){
       const cre=val('fCre').replace(',','.').trim(), mon=val('fMon');
       if(cre){ if(!(parseFloat(cre)>0)) throw new Error('El crédito tiene que ser un monto mayor a 0.'); if(!mon) throw new Error('Elegí la moneda del crédito (pesos o dólares).'); }
       else if(mon) throw new Error('Cargá el monto del crédito o dejá la moneda sin elegir.');
+      const imp=val('fImp').replace(',','.').trim(), mi=val('fMi'), res=clean(val('fRes'));
+      if(imp){ if(!(parseFloat(imp)>0)) throw new Error('El importe de la reserva tiene que ser un monto mayor a 0.'); if(!mi) throw new Error('Elegí la moneda del importe (pesos o dólares).'); }
+      else if(mi) throw new Error('Cargá el importe de la reserva o dejá la moneda sin elegir.');
+      if((imp||res) && S.ver<3) throw new Error('El Apps Script todavía no tiene la versión con reserva e importe. Hay que implementar la versión nueva.');
       if(cre && S.ver<2) throw new Error('El Apps Script todavía no tiene la versión con créditos. Hay que implementar la versión nueva.');
       await send({op:'save',sheet:'Hospedaje',row:{id:hid,artista_id:a.id,hotel,habitaciones:rs.map(r=>r.c+' x '+r.t).join('; '),checkin:ci,checkout:co,
-        early_checkin:early?'SI':'',early_hora:early?val('fEh'):'',late_checkout:late?'SI':'',late_hora:late?val('fLh'):'',credito:cre,credito_moneda:cre?mon:''}});
+        early_checkin:early?'SI':'',early_hora:early?val('fEh'):'',late_checkout:late?'SI':'',late_hora:late?val('fLh'):'',credito:cre,credito_moneda:cre?mon:'',reserva:res,importe:imp,importe_moneda:imp?mi:''}});
     },
     onDelete:h?async()=>send({op:'del',sheet:'Hospedaje',id:h.id}):null});
 }
@@ -542,6 +549,8 @@ function sumLines(a){
     L.push(['s',`Check in: ${fmtD(h.checkin)||'—'}${h.early_checkin?' · early check in'+(h.early_hora?' '+h.early_hora:''):''}`]);
     L.push(['s',`Check out: ${fmtD(h.checkout)||'—'}${h.late_checkout?' · late check out'+(h.late_hora?' '+h.late_hora:''):''}${nn?` (${nn} ${nn===1?'noche':'noches'})`:''}`]);
     const rs=parseRooms(h.habitaciones); if(rs.length) L.push(['s','Habitaciones: '+rs.map(r=>`${r.c} × ${r.t}`).join(', ')]);
+    if(h.reserva) L.push(['s','N° de reserva: '+h.reserva]);
+    const im=money(h.importe,h.importe_moneda); if(im) L.push(['s','Importe de la reserva: '+im]);
     const cr=money(h.credito,h.credito_moneda); if(cr) L.push(['s','Crédito de habitación: '+cr]);
   });
   L.push(['h','Vuelos']); if(!vue.length) L.push(['n','Sin datos cargados.']);
@@ -647,7 +656,7 @@ function pdfBuild(doc,list,evento,when){
     DRY=true; const h=draw(0,0,CW-8)+8; DRY=false;
     ensure(h); box(M,y,CW,h,{r:2,fill:C.surf,stroke:C.line}); draw(M+4,y+4,CW-8); y+=h+3;
   };
-  const section = title => { ensure(34); mono(7.5,'bold',C.acc); TM(title.toUpperCase(),M,y,0.5); hl(M,W-M,y+5.2); y+=8.5; };
+  const section = (title,need=34) => { ensure(need); mono(7.5,'bold',C.acc); TM(title.toUpperCase(),M,y,0.5); hl(M,W-M,y+5.2); y+=8.5; };
   const nothing = () => { sans(9,'normal',C.dim); T('Sin datos cargados.',M,y); y+=lh(9)+4; };
 
   /* --- tarjetas --- */
@@ -669,6 +678,8 @@ function pdfBuild(doc,list,evento,when){
     if(h.early_checkin) chip(x,sub,'Early check in'+(h.early_hora?' '+h.early_hora:''),'ok');
     if(h.late_checkout) chip(x+half,sub,'Late check out'+(h.late_hora?' '+h.late_hora:''),'ok');
     cy=sub+((h.early_checkin||h.late_checkout)?6.6:0)+1;
+    const im=money(h.importe,h.importe_moneda);
+    if(h.reserva||im){ const b1=h.reserva?kv(x,cy,'N° de reserva',h.reserva):0, b2=im?kv(x+(h.reserva?half:0),cy,'Importe de la reserva',im,{col:C.acc}):0; cy+=Math.max(b1,b2)+1.5; }
     const rs=parseRooms(h.habitaciones);
     if(rs.length){ mono(6.3,'normal',C.soft); TM('HABITACIONES',x,cy,0.3); cy+=3.7; cy+=chipRow(x,cy,w,rs.map(r=>[`${r.c} × ${r.t}`,'plain']))+1.5; }
     const cr=money(h.credito,h.credito_moneda);
@@ -731,7 +742,7 @@ function pdfBuild(doc,list,evento,when){
     section('Migraciones'); d.mig.length?d.mig.forEach(m=>cardMig(m,a)):nothing();
     section('Hospedaje'); d.hos.length?d.hos.forEach(cardHosp):nothing();
     section('Vuelos'); d.vue.length?d.vue.forEach(cardVuelo):nothing();
-    section('Traslados');
+    section('Traslados',52);
     if(d.tra.length) [...new Set(d.tra.map(t=>t.fecha))].forEach(f=>{
       bloqueDia((fmtD(f)||'Sin fecha').toUpperCase(),d.tra.filter(t=>t.fecha===f));
     }); else nothing();
