@@ -127,6 +127,31 @@ main{padding:16px 16px 80px}
 #toast.bad{background:#2a1212;border-color:var(--err)}
 #toast .t1{font-weight:700;font-size:15px}
 #toast .t2{font-size:12px;color:var(--soft);margin-top:2px}
+
+/* resumen */
+.sum{padding-top:0}
+.sbar{position:sticky;top:0;z-index:2;background:var(--surf);padding:16px 0 12px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.sbtns{display:grid;grid-template-columns:1.2fr 1.2fr .8fr;gap:8px}
+.sbtns .btn{padding:12px 8px;font-size:14px}
+.sl{font-size:14px;line-height:21px;overflow-wrap:anywhere}
+.sl.t{font-size:22px;line-height:28px;font-weight:700;margin-top:6px}
+.sl.e{font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.sl.h{font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.sl.b{font-weight:600;margin-top:8px}
+.sl.s{color:var(--soft);padding-left:12px}
+.sl.d{font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-top:10px}
+.sl.p{color:var(--warn);font-size:13px;margin-top:6px}
+.sl.n{white-space:pre-wrap}
+.sumart{padding-top:14px;margin-top:14px;border-top:1px solid var(--line)}
+@media print{
+  :root{--bg:#fff;--surf:#fff;--ink:#0a0a0a;--soft:#55554F;--line:#D6D6D0;--acc:#5B21B6;--warn:#8a5a00}
+  html,body{background:#fff;color:#0a0a0a}
+  body{max-width:none;overflow:visible!important}
+  #app,#login,#toast,#viewer,.noprint{display:none!important}
+  #ov{position:static!important;display:block!important;background:none!important}
+  .sheet.sum{border:0;max-height:none;overflow:visible;padding:0;max-width:none;background:#fff}
+  .sumart{break-inside:avoid-page;page-break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -182,11 +207,12 @@ const p2 = n => String(n).padStart(2,'0');
 const parseD = s => { const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||''); return m?new Date(+m[1],+m[2]-1,+m[3]):null; };
 const fmtD = s => { const d=parseD(s); return d?`${DIAS[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}`:''; };
 const timeOf = s => (/T(\d{2}:\d{2})/.exec(s||'')||[])[1]||'';
+const money = (v,m) => { const n=parseFloat(v); if(!(n>0)) return ''; return (m==='USD'?'US$ ':'$ ')+n.toLocaleString('es-AR',n%1?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0}); };
 const nights = (a,b) => { const x=parseD(a), y=parseD(b); return x&&y?Math.round((y-x)/864e5):0; };
 const parseRooms = s => String(s||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>{ const m=/^(\d+)\s*[x×]\s*(.+)$/i.exec(x); return m?{c:+m[1],t:m[2]}:{c:1,t:x}; });
 
 const EMPTY = {artistas:[],migraciones:[],hospedaje:[],vuelos:[],traslados:[]};
-let S = { key:'', role:'staff', operador:'', data:EMPTY, lastSync:0, online:true, busy:false };
+let S = { key:'', role:'staff', operador:'', data:EMPTY, lastSync:0, online:true, busy:false, ver:0 };
 const ui = { view:'list', artistId:null, tab:'migraciones', q:'', ev:'', comDirty:false };
 let lastHash = '';
 
@@ -202,7 +228,7 @@ async function call(body){
   return r.json();
 }
 function apply(res){
-  S.data = Object.assign({},EMPTY,res.data||{}); if(res.role) S.role=res.role; S.lastSync=Date.now(); S.online=true; save();
+  S.data = Object.assign({},EMPTY,res.data||{}); if(res.role) S.role=res.role; S.ver=res.ver||1; S.lastSync=Date.now(); S.online=true; save();
 }
 const errMsg = e => /fetch|network|load failed/i.test(e.message||'') ? 'Sin conexión. Probá de nuevo cuando tengas señal.' : (e.message||'Error');
 async function sync(){
@@ -290,6 +316,7 @@ function renderList(){
       <div class="stat ${A.filter(a=>!has('hospedaje',a)).length?'hl':''}"><div class="l">Sin hotel</div><div class="v">${A.filter(a=>!has('hospedaje',a)).length}</div></div>
       <div class="stat ${A.filter(a=>!has('vuelos',a)).length?'hl':''}"><div class="l">Sin vuelo</div><div class="v">${A.filter(a=>!has('vuelos',a)).length}</div></div>
     </div>
+    ${A.length?`<button class="btn ghost" data-sum="all" style="margin-bottom:12px">${ui.ev?'Generar resumen del evento':'Generar resumen de todos los artistas'}</button>`:''}
     <div class="search"><input id="q" type="search" placeholder="Buscar artista…" value="${esc(ui.q)}" autocomplete="off" autocorrect="off" spellcheck="false"></div>
     ${evs.length?`<div class="chips"><button class="chip ${ui.ev?'':'on'}" data-ev="">Todos</button>${evs.map(e=>`<button class="chip ${ui.ev===e?'on':''}" data-ev="${esc(e)}">${esc(e)}</button>`).join('')}</div>`:''}
     ${addBtn('artista','+ Nuevo artista')}
@@ -312,7 +339,7 @@ function renderArtist(){
   else if(ui.tab==='vt') body=tabVT();
   else body=tabOtros(a);
   return `<button class="back" data-back>← Artistas</button>
-    <div class="ahead"><div class="grow"><div class="eyebrow">${esc(a.evento||'Artista')}</div><h2>${esc(a.artista)}</h2></div><button class="btn ghost editonly" style="width:auto;padding:8px 14px" data-editartist>Editar</button></div>
+    <div class="ahead"><div class="grow"><div class="eyebrow">${esc(a.evento||'Artista')}</div><h2>${esc(a.artista)}</h2></div><div style="display:flex;gap:8px;flex:none"><button class="btn ghost" style="width:auto;padding:8px 14px" data-sum="one">Resumen</button><button class="btn ghost editonly" style="width:auto;padding:8px 14px" data-editartist>Editar</button></div></div>
     <div class="tabs">${T('migraciones','Migraciones',n.migraciones)}${T('hospedaje','Hospedaje',n.hospedaje)}${T('vt','Vuelos y traslados',n.vt)}${T('otros','Otros')}</div>
     <div>${body}</div>`;
 }
@@ -333,7 +360,7 @@ function tabHosp(){
       <div class="kv"><span>Check in</span><b>${fmtD(h.checkin)||'—'}</b></div>
       <div class="kv"><span>Check out</span><b>${fmtD(h.checkout)||'—'}</b></div>
       <div class="rooms">${parseRooms(h.habitaciones).map(r=>`<span class="pill mute">${r.c} × ${esc(r.t)}</span>`).join('')}
-        ${h.early_checkin?`<span class="pill">Early check in${h.early_hora?' '+esc(h.early_hora):''}</span>`:''}${h.late_checkout?`<span class="pill">Late check out${h.late_hora?' '+esc(h.late_hora):''}</span>`:''}</div></div>`;
+        ${h.early_checkin?`<span class="pill">Early check in${h.early_hora?' '+esc(h.early_hora):''}</span>`:''}${h.late_checkout?`<span class="pill">Late check out${h.late_hora?' '+esc(h.late_hora):''}</span>`:''}${money(h.credito,h.credito_moneda)?`<span class="pill">Crédito de habitación ${esc(money(h.credito,h.credito_moneda))}</span>`:''}</div></div>`;
   }).join(''):empty('Todavía no hay hospedaje cargado.'));
 }
 function tabVT(){
@@ -382,19 +409,20 @@ const val = id => $('#'+id).value;
 const fld = (id,label,v,extra='') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" value="${esc(v||'')}" autocomplete="off" ${extra}></div>`;
 
 function formArtista(a){
+  const aid=a?a.id:uid();
   const evs=[...new Set(S.data.artistas.map(x=>x.evento).filter(Boolean))];
   openSheet({eyebrow:a?'Editar artista':'Nuevo artista',title:a?esc(a.artista):'Artista',
     body:fld('fNom','Nombre del artista',a?.artista)+`<div class="field"><label for="fEv">Evento (opcional)</label><input id="fEv" list="dlEv" value="${esc(a?.evento||'')}" placeholder="Ej: Yubik · 10.10.2026" autocomplete="off"><datalist id="dlEv">${evs.map(e=>`<option value="${esc(e)}">`).join('')}</datalist></div>`,
     onSave:async()=>{
       const nombre=clean(val('fNom')); if(nombre.length<2) throw new Error('Poné el nombre del artista.');
       const dup=S.data.artistas.find(x=>norm(x.artista)===norm(nombre)&&x.id!==a?.id); if(dup) throw new Error('Ya existe un artista con ese nombre.');
-      const id=a?a.id:uid(); await send({op:'save',sheet:'Artistas',row:{id,artista:nombre,evento:clean(val('fEv'))}});
+      const id=aid; await send({op:'save',sheet:'Artistas',row:{id,artista:nombre,evento:clean(val('fEv'))}});
       if(!a){ ui.view='artist'; ui.artistId=id; ui.tab='migraciones'; render(true); window.scrollTo(0,0); }
     }});
 }
 
 function formMig(m){
-  const a=curArtist(); let nueva=null, quitar=false;
+  const a=curArtist(); let nueva=null, quitar=false; const rid=m?m.id:uid();
   const paint=()=>{
     const box=$('#fotoThumb'), has=nueva || (m?.foto && !quitar);
     box.className='thumb'; box.style.backgroundImage=''; box.textContent=has?'':'Sin foto';
@@ -419,7 +447,7 @@ function formMig(m){
     onSave:async()=>{
       const per=clean(val('fPer')); if(!per) throw new Error('Poné el nombre de la persona.');
       const ing=val('fIng'), egr=val('fEgr'); if(ing&&egr&&egr<ing) throw new Error('El egreso no puede ser anterior al ingreso.');
-      const op={op:'save',sheet:'Migraciones',row:{id:m?m.id:uid(),artista_id:a.id,persona:per,ingreso:ing,egreso:egr}};
+      const op={op:'save',sheet:'Migraciones',row:{id:rid,artista_id:a.id,persona:per,ingreso:ing,egreso:egr}};
       if(nueva) op.foto=nueva; if(quitar&&!nueva) op.quitarFoto=true;
       await send(op);
     },
@@ -428,7 +456,7 @@ function formMig(m){
 
 function roomRow(c,t){ return `<div class="roomrow"><input type="number" inputmode="numeric" min="1" value="${c}" aria-label="Cantidad"><input list="dlHab" value="${esc(t)}" placeholder="Tipo (Doble, Single…)" autocomplete="off"><button type="button" aria-label="Quitar">×</button></div>`; }
 function formHosp(h){
-  const a=curArtist(); const rooms=h?parseRooms(h.habitaciones):[{c:1,t:''}];
+  const a=curArtist(); const rooms=h?parseRooms(h.habitaciones):[{c:1,t:''}]; const hid=h?h.id:uid();
   openSheet({eyebrow:h?'Editar hospedaje':'Nuevo hospedaje',title:esc(a.artista),
     body:fld('fHot','Hotel',h?.hotel)+
       `<div class="field"><label>Habitaciones</label><div id="rooms" style="display:flex;flex-direction:column;gap:8px">${rooms.map(r=>roomRow(r.c,r.t)).join('')}</div>
@@ -439,7 +467,9 @@ function formHosp(h){
        <label class="check"><input type="checkbox" id="fEarly" ${h?.early_checkin?'checked':''}> Early check in</label>
        <div class="field sub-time ${h?.early_checkin?'':'hidden'}" id="eBox"><label for="fEh">Hora (opcional)</label><input type="time" id="fEh" value="${esc(h?.early_hora||'')}"></div>
        <label class="check"><input type="checkbox" id="fLate" ${h?.late_checkout?'checked':''}> Late check out</label>
-       <div class="field sub-time ${h?.late_checkout?'':'hidden'}" id="lBox"><label for="fLh">Hora (opcional)</label><input type="time" id="fLh" value="${esc(h?.late_hora||'')}"></div>`,
+       <div class="field sub-time ${h?.late_checkout?'':'hidden'}" id="lBox"><label for="fLh">Hora (opcional)</label><input type="time" id="fLh" value="${esc(h?.late_hora||'')}"></div>
+       <div class="field"><label>Crédito de habitación (opcional)</label><div class="row2"><input type="number" id="fCre" inputmode="decimal" min="0" step="any" placeholder="Monto" value="${esc(h?.credito||'')}">
+       <select id="fMon"><option value="">Moneda</option><option value="ARS" ${h?.credito_moneda==='ARS'?'selected':''}>Pesos ($)</option><option value="USD" ${h?.credito_moneda==='USD'?'selected':''}>Dólares (US$)</option></select></div></div>`,
     init:()=>{
       const R=$('#rooms'); R.onclick=e=>{ if(e.target.tagName==='BUTTON'&&R.children.length>1) e.target.parentElement.remove(); };
       $('#addRoom').onclick=()=>{ R.insertAdjacentHTML('beforeend',roomRow(1,'')); R.lastElementChild.children[1].focus(); };
@@ -452,15 +482,19 @@ function formHosp(h){
       if(!rs.length||rs.some(r=>!r.t||!(r.c>=1))) throw new Error('Completá cantidad y tipo de cada habitación.');
       const ci=val('fCi'), co=val('fCo'); if(!ci||!co) throw new Error('Completá check in y check out.'); if(co<ci) throw new Error('El check out no puede ser anterior al check in.');
       const early=$('#fEarly').checked, late=$('#fLate').checked;
-      await send({op:'save',sheet:'Hospedaje',row:{id:h?h.id:uid(),artista_id:a.id,hotel,habitaciones:rs.map(r=>r.c+' x '+r.t).join('; '),checkin:ci,checkout:co,
-        early_checkin:early?'SI':'',early_hora:early?val('fEh'):'',late_checkout:late?'SI':'',late_hora:late?val('fLh'):''}});
+      const cre=val('fCre').replace(',','.').trim(), mon=val('fMon');
+      if(cre){ if(!(parseFloat(cre)>0)) throw new Error('El crédito tiene que ser un monto mayor a 0.'); if(!mon) throw new Error('Elegí la moneda del crédito (pesos o dólares).'); }
+      else if(mon) throw new Error('Cargá el monto del crédito o dejá la moneda sin elegir.');
+      if(cre && S.ver<2) throw new Error('El Apps Script todavía no tiene la versión con créditos. Hay que implementar la versión nueva.');
+      await send({op:'save',sheet:'Hospedaje',row:{id:hid,artista_id:a.id,hotel,habitaciones:rs.map(r=>r.c+' x '+r.t).join('; '),checkin:ci,checkout:co,
+        early_checkin:early?'SI':'',early_hora:early?val('fEh'):'',late_checkout:late?'SI':'',late_hora:late?val('fLh'):'',credito:cre,credito_moneda:cre?mon:''}});
     },
     onDelete:h?async()=>send({op:'del',sheet:'Hospedaje',id:h.id}):null});
 }
 
 const AEROS=['Aerolíneas Argentinas','LATAM','Flybondi','JetSMART','Iberia','Air Europa','Air France','KLM','Lufthansa','British Airways','American Airlines','Delta','United','Avianca','Copa','Gol','Emirates','Qatar Airways','Turkish Airlines'];
 function formVuelo(v){
-  const a=curArtist();
+  const a=curArtist(); const vid=v?v.id:uid();
   openSheet({eyebrow:v?'Editar vuelo':'Nuevo vuelo',title:esc(a.artista),
     body:fld('fVu','Número de vuelo',v?.vuelo,'style="text-transform:uppercase" autocapitalize="characters"')+
       `<div class="field"><label for="fAe">Aerolínea</label><input id="fAe" list="dlAe" value="${esc(v?.aerolinea||'')}" autocomplete="off"><datalist id="dlAe">${AEROS.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
@@ -469,13 +503,13 @@ function formVuelo(v){
     onSave:async()=>{
       const vu=clean(val('fVu')).toUpperCase(), ae=clean(val('fAe')), d=val('fLd'), t=val('fLt');
       if(!vu) throw new Error('Indicá el número de vuelo.'); if(!ae) throw new Error('Indicá la aerolínea.'); if(!d||!t) throw new Error('Completá fecha y hora de llegada.');
-      await send({op:'save',sheet:'Vuelos',row:{id:v?v.id:uid(),artista_id:a.id,vuelo:vu,aerolinea:ae,llegada:d+'T'+t}});
+      await send({op:'save',sheet:'Vuelos',row:{id:vid,artista_id:a.id,vuelo:vu,aerolinea:ae,llegada:d+'T'+t}});
     },
     onDelete:v?async()=>send({op:'del',sheet:'Vuelos',id:v.id}):null});
 }
 
 function formTras(t){
-  const a=curArtist(); const prev=byA('traslados').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora)).pop();
+  const tid=t?t.id:uid(); const a=curArtist(); const prev=byA('traslados').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora)).pop();
   const d0=t?t.fecha:(prev?.fecha||''), o0=t?t.origen:(prev?.destino||'');
   openSheet({eyebrow:t?'Editar traslado':'Nuevo traslado',title:esc(a.artista),
     body:`<div class="row2"><div class="field"><label for="fTf">Fecha</label><input type="date" id="fTf" value="${esc(d0)}"></div>
@@ -484,9 +518,68 @@ function formTras(t){
     onSave:async()=>{
       const f=val('fTf'), h=val('fTh'), o=clean(val('fTo')), d=clean(val('fTd'));
       if(!f||!h) throw new Error('Completá fecha y hora.'); if(!o||!d) throw new Error('Completá origen y destino.');
-      await send({op:'save',sheet:'Traslados',row:{id:t?t.id:uid(),artista_id:a.id,fecha:f,hora:h,origen:o,destino:d,detalle:clean(val('fTx'))}});
+      await send({op:'save',sheet:'Traslados',row:{id:tid,artista_id:a.id,fecha:f,hora:h,origen:o,destino:d,detalle:clean(val('fTx'))}});
     },
     onDelete:t?async()=>send({op:'del',sheet:'Traslados',id:t.id}):null});
+}
+
+/* ---------- resumen ---------- */
+function sumLines(a){
+  const D=S.data, mine=k=>D[k].filter(x=>x.artista_id===a.id);
+  const mig=mine('migraciones').sort((x,y)=>String(x.ingreso||'9').localeCompare(String(y.ingreso||'9')));
+  const hos=mine('hospedaje').sort((x,y)=>String(x.checkin).localeCompare(String(y.checkin)));
+  const vue=mine('vuelos').sort((x,y)=>String(x.llegada).localeCompare(String(y.llegada)));
+  const tra=mine('traslados').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora));
+  const L=[['t',a.artista]]; if(a.evento) L.push(['e',a.evento]);
+  const falta=[]; if(!mig.some(x=>x.foto)) falta.push('foto de pasaporte'); if(!hos.length) falta.push('hospedaje'); if(!vue.length) falta.push('vuelo'); if(!tra.length) falta.push('traslados');
+  if(falta.length) L.push(['p','Falta cargar: '+falta.join(', ')]);
+  L.push(['h','Migraciones']); if(!mig.length) L.push(['n','Sin datos cargados.']);
+  mig.forEach(m=>{ L.push(['b',m.persona||a.artista]); L.push(['s',`Ingreso: ${m.ingreso?fmtD(m.ingreso):'—'} · Egreso: ${m.egreso?fmtD(m.egreso):'—'}`]); L.push(['s','Pasaporte: '+(m.foto?'foto cargada':'sin foto')]); });
+  L.push(['h','Hospedaje']); if(!hos.length) L.push(['n','Sin datos cargados.']);
+  hos.forEach(h=>{
+    const nn=nights(h.checkin,h.checkout);
+    L.push(['b',h.hotel]);
+    L.push(['s',`Check in: ${fmtD(h.checkin)||'—'}${h.early_checkin?' · early check in'+(h.early_hora?' '+h.early_hora:''):''}`]);
+    L.push(['s',`Check out: ${fmtD(h.checkout)||'—'}${h.late_checkout?' · late check out'+(h.late_hora?' '+h.late_hora:''):''}${nn?` (${nn} ${nn===1?'noche':'noches'})`:''}`]);
+    const rs=parseRooms(h.habitaciones); if(rs.length) L.push(['s','Habitaciones: '+rs.map(r=>`${r.c} × ${r.t}`).join(', ')]);
+    const cr=money(h.credito,h.credito_moneda); if(cr) L.push(['s','Crédito de habitación: '+cr]);
+  });
+  L.push(['h','Vuelos']); if(!vue.length) L.push(['n','Sin datos cargados.']);
+  vue.forEach(v=>{ L.push(['b',`${v.vuelo} · ${v.aerolinea}`]); L.push(['s',`Llegada: ${fmtD(v.llegada)}${timeOf(v.llegada)?' · '+timeOf(v.llegada):''}`]); });
+  L.push(['h','Traslados']); if(!tra.length) L.push(['n','Sin datos cargados.']);
+  [...new Set(tra.map(t=>t.fecha))].forEach(d=>{ L.push(['d',fmtD(d)||'Sin fecha']); tra.filter(t=>t.fecha===d).forEach(t=>{ L.push(['b',`${t.hora||'—'}  ${t.origen} → ${t.destino}`]); if(t.detalle) L.push(['s',t.detalle]); }); });
+  if(a.comentarios){ L.push(['h','Comentarios']); L.push(['n',a.comentarios]); }
+  return L;
+}
+function linesToText(L){
+  return L.map(([t,x])=>({t:'*'+x.toUpperCase()+'*',e:x,p:'Atención: '+x,h:'\n*'+x+'*',b:'• '+x,s:'   '+x,d:'\n_'+x+'_',n:x}[t])).join('\n');
+}
+const linesToHtml = L => L.map(([t,x])=>`<div class="sl ${t}">${esc(x)}</div>`).join('');
+function openSummary(list,evento){
+  if(!list.length) return toast('No hay artistas para resumir','','bad');
+  const when=new Date().toLocaleString('es-AR',{hour12:false,timeZone:'America/Argentina/Buenos_Aires',dateStyle:'short',timeStyle:'short'});
+  const blocks=list.map(sumLines);
+  let head=[];
+  if(list.length>1){
+    const D=S.data, ids=new Set(list.map(a=>a.id));
+    const incompletos=list.filter((a,i)=>blocks[i].some(l=>l[0]==='p')).length;
+    const cred={ARS:0,USD:0}; D.hospedaje.filter(h=>ids.has(h.artista_id)).forEach(h=>{ const n=parseFloat(h.credito); if(n>0&&cred[h.credito_moneda]!==undefined) cred[h.credito_moneda]+=n; });
+    head=[['t','Resumen de artistas'],['e',evento||'Todos los eventos'],['e',`Generado el ${when} · ${list.length} ${list.length===1?'artista':'artistas'}`]];
+    if(incompletos) head.push(['p',`${incompletos} ${incompletos===1?'artista con datos incompletos':'artistas con datos incompletos'}`]);
+    const cs=[cred.USD&&money(cred.USD,'USD'),cred.ARS&&money(cred.ARS,'ARS')].filter(Boolean); if(cs.length) head.push(['n','Créditos de habitación: '+cs.join(' + ')]);
+  } else head=[['e',`Generado el ${when}`]];
+  const text=[linesToText(head),...blocks.map(linesToText)].join('\n\n');
+  const html=linesToHtml(head)+blocks.map(b=>`<section class="sumart">${linesToHtml(b)}</section>`).join('');
+  const ov=$('#ov');
+  ov.innerHTML=`<div class="sheet sum"><div class="sbar noprint"><div class="eyebrow">Resumen</div><div class="sbtns"><button class="btn" id="sCopy" type="button">Copiar texto</button><button class="btn ghost" id="sPrint" type="button">Imprimir / PDF</button><button class="btn ghost" id="sClose" type="button">Cerrar</button></div></div>${html}</div>`;
+  ov.classList.remove('hidden'); document.body.classList.add('lock');
+  $('#sClose').onclick=closeSheet;
+  $('#sCopy').onclick=async()=>{ const ok=await copyText(text); toast(ok?'Resumen copiado':'No se pudo copiar',ok?'Listo para pegar en WhatsApp o mail':'Seleccioná el texto a mano',!ok); };
+  $('#sPrint').onclick=()=>{ const old=document.title; document.title='Resumen '+(list.length===1?list[0].artista:'artistas')+' · Destino Arena'; window.print(); setTimeout(()=>document.title=old,500); };
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); return ok; }
 }
 
 /* ---------- toast ---------- */
@@ -507,6 +600,10 @@ $('#main').addEventListener('click',e=>{
   if((el=g('[data-ev]'))){ ui.ev=el.dataset.ev; render(true); return; }
   if((el=g('[data-tab]'))){ if(ui.comDirty && !confirm('Tenés comentarios sin guardar. ¿Cambiar de sección igual?')) return; ui.comDirty=false; ui.tab=el.dataset.tab; render(true); return; }
   if((el=g('[data-add]'))){ ({artista:()=>formArtista(),mig:()=>formMig(),hosp:()=>formHosp(),vuelo:()=>formVuelo(),tras:()=>formTras()})[el.dataset.add](); return; }
+  if((el=g('[data-sum]'))){
+    if(el.dataset.sum==='one'){ const a=curArtist(); openSummary([a]); }
+    else { const A=S.data.artistas.filter(a=>!ui.ev||a.evento===ui.ev).sort((x,y)=>norm(x.artista).localeCompare(norm(y.artista))); openSummary(A,ui.ev); }
+    return; }
   if(g('[data-editartist]')) return formArtista(curArtist());
   if((el=g('[data-edit]'))){ if(RO()) return; const [k,id]=el.dataset.edit.split(':');
     const src={mig:'migraciones',hosp:'hospedaje',vuelo:'vuelos',tras:'traslados'}[k]; const rec=S.data[src].find(x=>x.id===id); if(!rec) return;
