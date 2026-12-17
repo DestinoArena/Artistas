@@ -142,6 +142,10 @@ main{padding:16px 16px 80px}
 .sl.d{font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-top:10px}
 .sl.p{color:var(--warn);font-size:13px;margin-top:6px}
 .sl.n{white-space:pre-wrap}
+.docbox{border:1px dashed var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.docbox:focus,.docbox.drag{border-color:var(--vio);outline:none;background:var(--vsoft)}
+.docbox .dn{font-size:14px;line-height:20px;overflow-wrap:anywhere}
+.docbox .dbt{display:flex;gap:8px}.docbox .dbt .btn{flex:1;padding:10px 8px;font-size:14px}
 .sumart{padding-top:14px;margin-top:14px;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -256,6 +260,27 @@ async function getFoto(mid,key){
   if(!r.ok) throw new Error(r.error);
   return fotoCache[key]=r.data;
 }
+async function getDoc(mid,kind,key){
+  const k=kind+'|'+mid+'|'+key; if(fotoCache[k]) return fotoCache[k];
+  const r = await call({action:'doc',id:mid,kind}); if(!r.ok) throw new Error(r.error);
+  return fotoCache[k]=r.data;
+}
+const PERMISOS=['NO INICIADO','FASE DNM','FASE CONSULAR','FINALIZADO'];
+const permOf = m => m.permiso||'NO INICIADO';
+const isPdf = f => f.type==='application/pdf' || /\.pdf$/i.test(f.name||'');
+function readDocFile(f){
+  if(isPdf(f)){
+    if(f.size>7*1024*1024) return Promise.reject(new Error('El PDF pesa más de 7 MB.'));
+    return new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>{ const u=String(r.result).replace(/^data:[^;,]*;base64,/,'data:application/pdf;base64,'); ok(u); }; r.onerror=()=>ko(new Error('No se pudo leer el archivo.')); r.readAsDataURL(f); });
+  }
+  if((f.type||'').startsWith('image/')) return processImg(f);
+  return Promise.reject(new Error('El archivo tiene que ser PDF o imagen.'));
+}
+async function openDoc(src,name){
+  if(src.startsWith('data:image/')) return openViewer(src,name);
+  const blob=await (await fetch(src)).blob(); const u=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
 function processImg(file){
   return new Promise((ok,ko)=>{
     const url=URL.createObjectURL(file), im=new Image();
@@ -346,7 +371,8 @@ function tabMig(a){
       <div class="thumb" data-mid="${esc(m.id)}" ${m.foto?`data-fk="${esc(m.id+'|'+m.actualizado)}"`:''}>${m.foto?'Cargando':'Sin foto'}</div>
       <div class="grow"><div class="ttl">${esc(m.persona||a.artista)}</div>
         <div class="kv"><span>Ingreso al país</span><b>${m.ingreso?fmtD(m.ingreso):'—'}</b></div>
-        <div class="kv"><span>Egreso del país</span><b>${m.egreso?fmtD(m.egreso):'—'}</b></div></div></div></div>`).join(''):empty('Todavía no hay datos de migraciones.<br>Sumá al artista y a su equipo con foto de pasaporte y fechas.'));
+        <div class="kv"><span>Egreso del país</span><b>${m.egreso?fmtD(m.egreso):'—'}</b></div></div></div>
+      <div class="rooms"><span class="pill ${permOf(m)==='FINALIZADO'?'':'mute'}">Permiso migratorio: ${esc(permOf(m))}</span>${permOf(m)==='FINALIZADO'?`<span class="pill ${m.cert?'':'mute'}">Certificado${m.cert?'':' pendiente'}</span><span class="pill ${m.disp?'':'mute'}">Disposición${m.disp?'':' pendiente'}</span>`:''}</div></div>`).join(''):empty('Todavía no hay datos de migraciones.<br>Sumá al artista y a su equipo con foto de pasaporte y fechas.'));
 }
 function tabHosp(){
   const L=byA('hospedaje').sort((x,y)=>String(x.checkin).localeCompare(String(y.checkin)));
@@ -379,7 +405,7 @@ function tabOtros(a){
 }
 
 /* ---------- formularios (sheet) ---------- */
-function closeSheet(){ $('#ov').classList.add('hidden'); $('#ov').innerHTML=''; if($('#viewer').classList.contains('hidden')) document.body.classList.remove('lock'); }
+function closeSheet(){ docPaste=null; $('#ov').classList.add('hidden'); $('#ov').innerHTML=''; if($('#viewer').classList.contains('hidden')) document.body.classList.remove('lock'); }
 function openSheet({eyebrow,title,body,onSave,onDelete,init,saveLabel}){
   if(RO()) return;
   const ov=$('#ov');
@@ -420,6 +446,32 @@ function formArtista(a){
 
 function formMig(m){
   const a=curArtist(); let nueva=null, quitar=false; const rid=m?m.id:uid();
+  const D={cert:{nuevo:null,nom:'',quitar:false},disp:{nuevo:null,nom:'',quitar:false}}; let lastK='';
+  const KN={cert:'certificado',disp:'disposicion'};
+  const paintDoc=k=>{ const d=D[k], has=d.nuevo||(m?.[k]&&!d.quitar);
+    $('#dn-'+k).textContent=d.nuevo?('Listo para guardar: '+d.nom):has?'Archivo cargado':'Sin archivo';
+    $('#dv-'+k).classList.toggle('hidden',!has); $('#dq-'+k).classList.toggle('hidden',!has); };
+  const setDoc=async(k,f)=>{ $('#fErr').textContent='Procesando archivo…';
+    try{ D[k].nuevo=await readDocFile(f); D[k].nom=f.name||KN[k]; D[k].quitar=false; $('#fErr').textContent=''; paintDoc(k); }catch(er){ $('#fErr').textContent=er.message; } };
+  const assign=files=>{ const fs=[...files]; if(!fs.length) return;
+    if(fs.length===1){ const k=lastK||(!(D.cert.nuevo||(m?.cert&&!D.cert.quitar))?'cert':!(D.disp.nuevo||(m?.disp&&!D.disp.quitar))?'disp':'cert'); return setDoc(k,fs[0]); }
+    const used=new Set(); fs.slice(0,2).forEach(f=>{ const n=norm(f.name); let k=/disp/.test(n)?'disp':/cert|tie/.test(n)?'cert':''; if(!k||used.has(k)) k=['cert','disp'].find(x=>!used.has(x)); used.add(k); setDoc(k,f); }); };
+  const initDocs=()=>{
+    $('#fPm').onchange=e=>$('#docs').classList.toggle('hidden',e.target.value!=='FINALIZADO');
+    ['cert','disp'].forEach(k=>{ paintDoc(k);
+      const z=$('#dz-'+k), fi=$('#df-'+k);
+      $('#dp-'+k).onclick=()=>{ lastK=k; fi.click(); };
+      fi.onchange=e=>{ lastK=k; assign(e.target.files); e.target.value=''; };
+      z.onfocus=z.onclick=()=>{ lastK=k; };
+      z.ondragover=e=>{ e.preventDefault(); z.classList.add('drag'); }; z.ondragleave=()=>z.classList.remove('drag');
+      z.ondrop=e=>{ e.preventDefault(); z.classList.remove('drag'); lastK=k; assign(e.dataTransfer.files); };
+      $('#dq-'+k).onclick=()=>{ D[k]={nuevo:null,nom:'',quitar:true}; paintDoc(k); };
+      $('#dv-'+k).onclick=async()=>{ const b=$('#dv-'+k); b.disabled=true; const t=b.textContent; b.textContent='Abriendo…';
+        try{ const src=D[k].nuevo||await getDoc(m.id,k,m.actualizado); await openDoc(src,(m?.persona||a.artista)+' - '+KN[k]); }catch(er){ $('#fErr').textContent=er.message; }
+        b.disabled=false; b.textContent=t; };
+    });
+    docPaste=e=>{ if($('#docs').classList.contains('hidden')) return; const fl=e.clipboardData&&e.clipboardData.files; if(!fl||!fl.length) return; e.preventDefault(); assign(fl); };
+  };
   const paint=()=>{
     const box=$('#fotoThumb'), has=nueva || (m?.foto && !quitar);
     box.className='thumb'; box.style.backgroundImage=''; box.textContent=has?'':'Sin foto';
@@ -433,8 +485,12 @@ function formMig(m){
         <div class="grow" style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost" id="fPick" type="button">Sacar o elegir foto</button><button class="btn ghost hidden" id="fQuit" type="button">Quitar foto</button></div></div>
         <input type="file" id="fFile" accept="image/*" class="hidden"></div>
        <div class="row2"><div class="field"><label for="fIng">Ingreso al país</label><input type="date" id="fIng" value="${esc(m?.ingreso||'')}"></div>
-       <div class="field"><label for="fEgr">Egreso del país</label><input type="date" id="fEgr" value="${esc(m?.egreso||'')}"></div></div>`,
-    init:()=>{ paint();
+       <div class="field"><label for="fEgr">Egreso del país</label><input type="date" id="fEgr" value="${esc(m?.egreso||'')}"></div></div>
+       <div class="field"><label for="fPm">Permiso migratorio</label><select id="fPm">${PERMISOS.map(x=>`<option ${permOf(m||{})===x?'selected':''}>${x}</option>`).join('')}</select></div>
+       <div id="docs" class="${permOf(m||{})==='FINALIZADO'?'':'hidden'}" style="display:flex;flex-direction:column;gap:14px">${[['cert','Certificado (TIE)'],['disp','Disposición']].map(([k,l])=>`<div class="field"><label>${l}</label>
+         <div class="docbox" id="dz-${k}" tabindex="0"><div class="dn" id="dn-${k}"></div><div class="dbt"><button class="btn ghost" id="dp-${k}" type="button">Adjuntar</button><button class="btn ghost hidden" id="dv-${k}" type="button">Ver</button><button class="btn ghost hidden" id="dq-${k}" type="button">Quitar</button></div>
+         <div class="small">PDF o imagen. También podés pegarlo con Ctrl+V o arrastrarlo acá.</div></div><input type="file" id="df-${k}" accept="application/pdf,image/*" multiple class="hidden"></div>`).join('')}</div>`,
+    init:()=>{ paint(); initDocs();
       $('#fPick').onclick=()=>$('#fFile').click();
       $('#fQuit').onclick=()=>{ nueva=null; quitar=true; paint(); };
       $('#fFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; $('#fErr').textContent='Procesando foto…';
@@ -444,8 +500,11 @@ function formMig(m){
     onSave:async()=>{
       const per=clean(val('fPer')); if(!per) throw new Error('Poné el nombre de la persona.');
       const ing=val('fIng'), egr=val('fEgr'); if(ing&&egr&&egr<ing) throw new Error('El egreso no puede ser anterior al ingreso.');
-      const op={op:'save',sheet:'Migraciones',row:{id:rid,artista_id:a.id,persona:per,ingreso:ing,egreso:egr}};
+      const pm=val('fPm'), fin=pm==='FINALIZADO';
+      const op={op:'save',sheet:'Migraciones',row:{id:rid,artista_id:a.id,persona:per,ingreso:ing,egreso:egr,permiso:pm}};
       if(nueva) op.foto=nueva; if(quitar&&!nueva) op.quitarFoto=true;
+      if(fin) ['cert','disp'].forEach(k=>{ if(D[k].nuevo) op[k]=D[k].nuevo; else if(D[k].quitar) op['quitar'+(k==='cert'?'Cert':'Disp')]=true; });
+      if(S.ver<4 && (pm!=='NO INICIADO'||op.cert||op.disp)) throw new Error('El Apps Script todavía no tiene la versión con permiso migratorio. Hay que implementar la versión nueva.');
       await send(op);
     },
     onDelete:m?async()=>send({op:'del',sheet:'Migraciones',id:m.id}):null});
@@ -541,7 +600,8 @@ function sumLines(a){
   const L=[['t',a.artista]]; if(a.evento) L.push(['e',a.evento]);
   if(falta.length) L.push(['p','Falta cargar: '+falta.join(', ')]);
   L.push(['h','Migraciones']); if(!mig.length) L.push(['n','Sin datos cargados.']);
-  mig.forEach(m=>{ L.push(['b',m.persona||a.artista]); L.push(['s',`Ingreso: ${m.ingreso?fmtD(m.ingreso):'—'} · Egreso: ${m.egreso?fmtD(m.egreso):'—'}`]); L.push(['s','Pasaporte: '+(m.foto?'foto cargada':'sin foto')]); });
+  mig.forEach(m=>{ L.push(['b',m.persona||a.artista]); L.push(['s',`Ingreso: ${m.ingreso?fmtD(m.ingreso):'—'} · Egreso: ${m.egreso?fmtD(m.egreso):'—'}`]); L.push(['s','Pasaporte: '+(m.foto?'foto cargada':'sin foto')]);
+    L.push(['s','Permiso migratorio: '+permOf(m)+(permOf(m)==='FINALIZADO'?` · Certificado: ${m.cert?'cargado':'pendiente'} · Disposición: ${m.disp?'cargada':'pendiente'}`:''), ]); });
   L.push(['h','Hospedaje']); if(!hos.length) L.push(['n','Sin datos cargados.']);
   hos.forEach(h=>{
     const nn=nights(h.checkin,h.checkout);
@@ -665,7 +725,11 @@ function pdfBuild(doc,list,evento,when){
     const cw=w/3;
     kv(x,cy,'Ingreso al país',m.ingreso?fmtD(m.ingreso):'—'); kv(x+cw,cy,'Egreso del país',m.egreso?fmtD(m.egreso):'—');
     mono(6.3,'normal',C.soft); TM('PASAPORTE',x+2*cw,cy,0.3); chip(x+2*cw,cy+3.6,m.foto?'Foto cargada':'Sin foto',m.foto?'ok':'off');
-    return cy+9-yy;
+    cy+=10; const pm=permOf(m), fin=pm==='FINALIZADO';
+    mono(6.3,'normal',C.soft); TM('PERMISO MIGRATORIO',x,cy,0.3);
+    let px=x; px+=chip(px,cy+3.6,pm,fin?'ok':'plain')+1.6;
+    if(fin){ px+=chip(px,cy+3.6,m.cert?'Certificado':'Certificado pendiente',m.cert?'ok':'off')+1.6; chip(px,cy+3.6,m.disp?'Disposición':'Disposición pendiente',m.disp?'ok':'off'); }
+    return cy+8.6-yy;
   });
   const cardHosp = h => card((x,yy,w)=>{
     const nn=nights(h.checkin,h.checkout), nl=nn?`${nn} ${nn===1?'noche':'noches'}`:'';
@@ -794,6 +858,8 @@ function pdfBuild(doc,list,evento,when){
 }
 
 /* ---------- toast ---------- */
+let docPaste=null;
+document.addEventListener('paste',e=>{ if(docPaste && document.getElementById('dz-cert')) docPaste(e); });
 let tt;
 function toast(a,b,bad){ const t=$('#toast'); t.className='show'+(bad?' bad':''); $('#t1').textContent=a; $('#t2').textContent=b||''; clearTimeout(tt); tt=setTimeout(()=>t.className='',2400); }
 
